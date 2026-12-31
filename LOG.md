@@ -28,3 +28,5 @@
 - 定案模型：L1 logistic regression + 3 個交互作用，CV AUC 0.7246 → 0.7289（差距小於折間標準差）。
 - `final_test.py` 執行一次：test AUC 0.7196，95% CI 0.6727–0.7652。
 - 報告與簡答：`output/q3_report.md`。以 `--no-ff` 合併回 `main`。
+
+> 2026-12-31 起，之後的紀錄改寫到 `logs/執行紀錄.md`；本檔保留，不再追加。

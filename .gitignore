@@ -21,3 +21,6 @@ desktop.ini
 
 # 本機設定
 .claude/settings.local.json
+
+# 考卷與操作手冊
+*.docx

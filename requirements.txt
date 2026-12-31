@@ -1,0 +1,4 @@
+# Python 3.12.7（Anaconda）實際安裝的版本
+numpy==1.26.4
+pandas==2.2.2
+scikit-learn==1.5.1
