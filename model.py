@@ -3,7 +3,7 @@ import numpy as np
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import FunctionTransformer, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, SplineTransformer, StandardScaler
 
 
 def features(X):
@@ -19,5 +19,6 @@ def build_model():
         FunctionTransformer(features),
         SimpleImputer(strategy="median"),
         StandardScaler(),
+        SplineTransformer(n_knots=3, degree=2),
         LogisticRegression(penalty="l1", solver="liblinear", C=0.05, max_iter=5000),
     )
