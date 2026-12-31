@@ -5,7 +5,7 @@
 ## 專案目的
 用基線的 15 個欄位預測十年冠心病（`TenYearCHD`），依序完成描述性統計、資料清理、用 autoresearch 改進模型，以及最終互動網頁報告。
 
-網站：<https://samuel-134679.github.io/framingham-chd/>（2026-12-31 由 Claude Code 以 Chrome 開啟確認；線上版**使用者未驗證**）
+網站：<https://samuel-134679.github.io/framingham-chd/>（已上線，驗證日期：2026-12-31）
 
 ## 資料
 | 項目 | 內容 |
