@@ -8,9 +8,6 @@ from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 def features(X):
     X = X.copy()
-    X["glucose"] = np.log(X["glucose"])
-    X["totChol"] = np.log(X["totChol"])
-    X["BMI"] = np.log(X["BMI"])
     return X
 
 
