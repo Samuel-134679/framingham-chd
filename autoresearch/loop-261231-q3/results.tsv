@@ -1,0 +1,14 @@
+# metric_direction: higher_is_better
+iteration	timestamp	commit	metric	delta	guard	guard-metric	status	description
+0	2026-12-31T10:22:45	9150d62	0.724562	0.0	pass	-	baseline	logistic regression, median impute, standardize
+1	2026-12-31T10:23:01	f0e526a	0.725486	+0.000924	pass	-	keep	L2 正則化加強 C=1.0 -> 0.03
+2	2026-12-31T10:23:10	78aee03	0.725261	-0.000225	pass	-	discard	新增脈壓 pulsePressure = sysBP - diaBP
+3	2026-12-31T10:23:18	243608a	0.723516	-0.001970	pass	-	discard	glucose、totChol、BMI 取對數
+4	2026-12-31T10:23:28	fe41c7f	0.725837	+0.000351	pass	-	keep	交互作用 age×male、age×cigsPerDay、age×sysBP
+5	2026-12-31T10:23:43	cc7e83e	0.721498	-0.004339	pass	-	discard	加入缺值指示欄位
+6	2026-12-31T10:23:51	41178d4	0.728890	+0.003053	pass	-	keep	改用 L1 正則化（C=0.05）做特徵選擇
+7	2026-12-31T10:23:59	8949ca3	0.706066	-0.022824	pass	-	discard	所有特徵做 spline 展開（3 節點、二次）
+8	2026-12-31T10:24:13	46ae141	0.728319	-0.000571	pass	-	discard	class_weight=balanced 處理類別不平衡
+9	2026-12-31T10:24:23	35636e8	0.714297	-0.014593	pass	-	discard	改用淺層梯度提升樹 HistGradientBoosting
+10	2026-12-31T10:24:30	c00497c	nan	+nan	pass	-	crash	軟投票集成：logistic（權重 3）+ 梯度提升樹（權重 1）
+11	2026-12-31T10:24:46	f23a782	0.728353	-0.000537	pass	-	discard	重跑第10輪（修正 import）：logistic:梯度提升樹 = 3:1 軟投票
