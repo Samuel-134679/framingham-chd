@@ -19,5 +19,5 @@ def build_model():
         FunctionTransformer(features),
         SimpleImputer(strategy="median"),
         StandardScaler(),
-        LogisticRegression(C=0.03, max_iter=5000),
+        LogisticRegression(penalty="l1", solver="liblinear", C=0.05, max_iter=5000),
     )
