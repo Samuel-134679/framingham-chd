@@ -17,7 +17,7 @@ def features(X):
 def build_model():
     return make_pipeline(
         FunctionTransformer(features),
-        SimpleImputer(strategy="median", add_indicator=True),
+        SimpleImputer(strategy="median"),
         StandardScaler(),
         LogisticRegression(C=0.03, max_iter=5000),
     )
