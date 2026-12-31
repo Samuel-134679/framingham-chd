@@ -20,3 +20,11 @@
 - 結果：31 格 `BPMeds` 由 NA 改 0；沒有值超出硬性範圍；完整列 3,658 → 3,687；列數不變。
 - 決定：可疑值保留並列冊；統計插補延到建模階段，只用訓練資料估計。
 - 驗證：程式內比對清理前後差異與逐格明細一致；原始檔 SHA-256 未變。
+
+## 2026-12-31｜第 3 題：autoresearch 改進預測模型
+- 主分支由 `master` 改名為 `main`；開分支 `q3-autoresearch`。
+- `split_data.py`（seed 20261231）：train 3,392／test 848。`evaluate.py` 寫好後未再修改。
+- autoresearch 迴圈 10 輪，加第 11 輪重跑（第 10 輪因修改指令錯誤而失敗），`--no-fork`；紀錄在 `autoresearch/loop-261231-q3/results.tsv`。
+- 定案模型：L1 logistic regression + 3 個交互作用，CV AUC 0.7246 → 0.7289（差距小於折間標準差）。
+- `final_test.py` 執行一次：test AUC 0.7196，95% CI 0.6727–0.7652。
+- 報告與簡答：`output/q3_report.md`。以 `--no-ff` 合併回 `main`。
