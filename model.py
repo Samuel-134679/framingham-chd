@@ -8,6 +8,7 @@ from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 def features(X):
     X = X.copy()
+    X["pulsePressure"] = X["sysBP"] - X["diaBP"]
     return X
 
 
