@@ -8,6 +8,9 @@ from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 def features(X):
     X = X.copy()
+    X["age_male"] = X["age"] * X["male"]
+    X["age_cigs"] = X["age"] * X["cigsPerDay"]
+    X["age_sysBP"] = X["age"] * X["sysBP"]
     return X
 
 
