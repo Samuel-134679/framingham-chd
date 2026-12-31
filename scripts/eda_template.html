@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Framingham 描述性統計與資料檢視</title>
+<style>
+:root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:#e1e0d9;--s0:#2a78d6;--s1:#eb6834}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--line:#2c2c2a;--s0:#3987e5;--s1:#d95926}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+main{max-width:1060px;margin:0 auto;padding:24px 16px 60px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-top:20px}
+h1{margin:0;font-size:24px}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:16px 0 6px}
+.note{color:var(--ink2);font-size:13px}
+.scroll{overflow:auto;max-height:460px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{position:sticky;top:0;background:var(--card);cursor:pointer}
+tr.pick{cursor:pointer}tr.pick:hover,tr.sel{background:var(--line)}
+select,button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+input{width:80px}
+.legend span{margin-right:16px}.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+svg{width:100%;height:auto}svg text{fill:var(--ink2);font-size:12px}
+#tip{position:fixed;display:none;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;box-shadow:0 4px 12px #0003;white-space:pre}
+</style>
+</head>
+<body>
+<main>
+<h1>Framingham Heart Study：描述性統計與資料檢視</h1>
+<div class="note" id="meta"></div>
+
+<section><h2>1. 資料概況</h2><div id="overview"></div></section>
+
+<section><h2>2. 各欄摘要統計</h2>
+<div class="note">點欄名可排序。二元欄位（0/1）的平均值就是「=1 的比例」。統計量只用非遺漏值。</div>
+<div class="scroll" id="summary"></div></section>
+
+<section><h2>3. 依 TenYearCHD 分組比較</h2>
+<label>變數 <select id="var"></select></label>
+<span id="modes">
+<button data-m="pct" aria-pressed="true">組內比例</button>
+<button data-m="cnt" aria-pressed="false">人數</button>
+<button data-m="rate" aria-pressed="false">各區間 CHD 發生率</button>
+</span>
+<div class="legend" id="legend"></div>
+<div id="chart"></div>
+<div class="note" id="chartNote"></div>
+<details><summary>看圖表數值</summary><div class="scroll" id="chartTable"></div></details>
+</section>
+
+<section><h2>4. 遺漏值</h2><div class="scroll" id="missing"></div></section>
+
+<section><h2>5. 不合理值與欄位矛盾</h2>
+<div class="note">點任一列可看符合的資料。範圍是本報告自訂的「需要複查」門檻，不代表一定是錯誤；可直接修改上下限，筆數會即時更新。</div>
+<h3>範圍檢查</h3><div class="scroll" id="ranges"></div>
+<h3>欄位之間的一致性</h3><div class="scroll" id="rules"></div>
+<h3 id="hitTitle">符合的資料列</h3><div class="scroll" id="hits"><span class="note">尚未選取規則。</span></div>
+</section>
+</main>
+<div id="tip"></div>
+<script>
+const D=__PAYLOAD__;
+const {cols,rows,meta}=D, N=rows.length;
+const $=s=>document.querySelector(s);
+const ix=Object.fromEntries(cols.map((c,i)=>[c,i]));
+const col=c=>rows.map(r=>r[ix[c]]);
+const Y=col('TenYearCHD');
+const nOf=[0,1].map(g=>Y.filter(y=>y===g).length);
+const fmt=(v,d=2)=>v==null||Number.isNaN(v)?'—':(Number.isInteger(v)?String(v):v.toFixed(d));
+const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+const table=(head,body,attr=()=>'')=>`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r,i)=>`<tr ${attr(i)}>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+
+$('#meta').textContent=`報告版本 v${meta.version}｜產生時間 ${meta.generated}｜資料 ${meta.dataFile}｜資料 SHA-256 ${meta.dataSha}｜程式 SHA-256 ${meta.scriptSha.slice(0,12)}／版型 ${meta.templateSha.slice(0,12)}`;
+
+const complete=rows.filter(r=>r.every(v=>v!==null)).length;
+const missCells=rows.flat().filter(v=>v===null).length;
+$('#overview').innerHTML=table(['項目','數值'],[
+ ['筆數 × 欄數',`${N} × ${cols.length}`],
+ ['完整資料列（無任何遺漏）',`${complete}（${pct(complete,N)}）`],
+ ['有遺漏的資料列',`${N-complete}（${pct(N-complete,N)}）`],
+ ['遺漏的儲存格',missCells],
+ ['遺漏值的寫法',Object.entries(meta.missingTokens).map(([k,v])=>`「${k||'空白'}」${v} 格`).join('、')],
+ ['完全重複的資料列',meta.duplicates],
+ ['TenYearCHD = 0 / 1',`${nOf[0]} / ${nOf[1]}（陽性 ${pct(nOf[1],N)}）`]]);
+
+function quantile(s,p){const h=(s.length-1)*p,l=Math.floor(h);return s[l]+(h-l)*((s[l+1]??s[l])-s[l])}
+const stats=cols.map(c=>{const s=col(c).filter(v=>v!==null).sort((a,b)=>a-b),n=s.length,m=s.reduce((a,b)=>a+b,0)/n;
+ return [c,n,N-n,m,Math.sqrt(s.reduce((a,v)=>a+(v-m)**2,0)/(n-1)),s[0],quantile(s,.25),quantile(s,.5),quantile(s,.75),s[n-1]]});
+let sortKey=null,asc=true;
+function drawSummary(){
+ const r=[...stats];
+ if(sortKey!==null)r.sort((a,b)=>(a[sortKey]>b[sortKey]?1:a[sortKey]<b[sortKey]?-1:0)*(asc?1:-1));
+ $('#summary').innerHTML=table(['欄位','非遺漏','遺漏','平均','標準差','最小','Q1','中位數','Q3','最大'],r.map(x=>x.map((v,i)=>i?fmt(v):v)));
+ document.querySelectorAll('#summary th').forEach((th,i)=>th.onclick=()=>{asc=sortKey===i?!asc:true;sortKey=i;drawSummary()});
+}
+drawSummary();
+
+/* 分組圖 */
+let mode='pct';
+$('#var').innerHTML=cols.filter(c=>c!=='TenYearCHD').map(c=>`<option>${c}</option>`).join('');
+$('#var').value='age';
+function bins(c){
+ const v=col(c).filter(x=>x!==null),u=[...new Set(v)].sort((a,b)=>a-b);
+ if(u.length<=5)return u.map(k=>({label:String(k),has:x=>x===k}));
+ const lo=u[0],hi=u[u.length-1],raw=(hi-lo)/20,p=10**Math.floor(Math.log10(raw));
+ const w=[1,2,2.5,5,10].map(m=>m*p).find(s=>s>=raw),start=Math.floor(lo/w)*w,n=Math.floor((hi-start)/w)+1;
+ return Array.from({length:n},(_,i)=>{const a=start+i*w,b=a+w;return{label:`${+a.toFixed(2)}–<${+b.toFixed(2)}`,tick:String(+a.toFixed(2)),has:x=>x>=a-1e-9&&x<b-1e-9}});
+}
+function drawChart(){
+ $('#tip').style.display='none';
+ const c=$('#var').value,v=col(c),B=bins(c);
+ const have=[0,1].map(g=>v.filter((x,i)=>x!==null&&Y[i]===g).length);
+ const cnt=B.map(b=>{const k=[0,0];v.forEach((x,i)=>{if(x!==null&&b.has(x))k[Y[i]]++});return k});
+ const series=mode==='rate'?[1]:[0,1];
+ const val=(k,g)=>mode==='cnt'?k[g]:mode==='pct'?100*k[g]/have[g]:(k[0]+k[1]?100*k[1]/(k[0]+k[1]):0);
+ const overall=100*have[1]/(have[0]+have[1]);
+ const max=Math.max(...cnt.flatMap(k=>series.map(g=>val(k,g))),mode==='rate'?overall:0)||1;
+ const p=10**Math.floor(Math.log10(max/4)),step=[1,2,2.5,5,10].map(m=>m*p).find(s=>s>=max/4),top=Math.ceil(max/step)*step;
+ const W=1000,H=360,L=52,Bm=40,pw=W-L-8,ph=H-Bm-12,y=t=>12+ph*(1-t/top),gw=pw/B.length;
+ const bw=Math.min(40,(gw*.8-2*(series.length-1))/series.length);
+ let s='';
+ for(let t=0;t<=top+1e-9;t+=step)s+=`<line x1="${L}" x2="${W-8}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end">${+t.toFixed(2)}${mode==='cnt'?'':'%'}</text>`;
+ cnt.forEach((k,i)=>{const x0=L+gw*i+(gw-bw*series.length-2*(series.length-1))/2;
+  series.forEach((g,j)=>{const h=ph*val(k,g)/top,x=x0+j*(bw+2),r=Math.min(4,h,bw/2),base=12+ph;
+   if(h>0)s+=`<path fill="var(--s${g})" d="M${x} ${base}V${base-h+r}Q${x} ${base-h} ${x+r} ${base-h}H${x+bw-r}Q${x+bw} ${base-h} ${x+bw} ${base-h+r}V${base}Z"/>`});
+  if(B.length<=12||i%2===0)s+=`<text x="${L+gw*(i+.5)}" y="${H-20}" text-anchor="middle">${B[i].tick??B[i].label}</text>`;
+  s+=`<rect class="hit" data-i="${i}" x="${L+gw*i}" y="12" width="${gw}" height="${ph}" fill="transparent"/>`});
+ if(mode==='rate')s+=`<line x1="${L}" x2="${W-8}" y1="${y(overall)}" y2="${y(overall)}" stroke="var(--ink2)" stroke-dasharray="5 4"/>`;
+ s+=`<text x="${L+pw/2}" y="${H-3}" text-anchor="middle">${c}</text>`;
+ $('#chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${c} 依 TenYearCHD 分組">${s}</svg>`;
+ $('#legend').innerHTML=series.map(g=>`<span><i class="sw" style="background:var(--s${g})"></i>${mode==='rate'?'TenYearCHD=1 的比例':`TenYearCHD=${g}（n=${have[g]}）`}</span>`).join('')+(mode==='rate'?`<span>┄ 虛線：整體 ${overall.toFixed(1)}%</span>`:'');
+ $('#chartNote').textContent=`${c} 遺漏 ${N-have[0]-have[1]} 筆，未畫入圖中。發生率模式下，人數很少的區間比例不穩定，請搭配人數判讀。`;
+ $('#chartTable').innerHTML=table([c,'CHD=0 人數','CHD=0 組內比例','CHD=1 人數','CHD=1 組內比例','CHD 發生率'],cnt.map((k,i)=>[B[i].label,k[0],pct(k[0],have[0]),k[1],pct(k[1],have[1]),pct(k[1],k[0]+k[1])]));
+ document.querySelectorAll('#chart .hit').forEach(el=>{
+  el.onmousemove=e=>{const i=+el.dataset.i,k=cnt[i],t=$('#tip');
+   t.textContent=`${c}：${B[i].label}\nCHD=0：${k[0]} 人（組內 ${pct(k[0],have[0])}）\nCHD=1：${k[1]} 人（組內 ${pct(k[1],have[1])}）\n發生率：${pct(k[1],k[0]+k[1])}`;
+   t.style.display='block';t.style.left=Math.min(e.clientX+14,innerWidth-t.offsetWidth-8)+'px';t.style.top=e.clientY+14+'px'};
+  el.onmouseleave=()=>$('#tip').style.display='none'});
+}
+$('#var').onchange=drawChart;
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawChart()});
+drawChart();
+
+$('#missing').innerHTML=table(['欄位','遺漏筆數','遺漏比例','CHD=0 遺漏率','CHD=1 遺漏率'],
+ cols.map(c=>{const m=[0,0];col(c).forEach((v,i)=>{if(v===null)m[Y[i]]++});return{c,m}})
+ .filter(o=>o.m[0]+o.m[1]).sort((a,b)=>b.m[0]+b.m[1]-a.m[0]-a.m[1])
+ .map(o=>[o.c,o.m[0]+o.m[1],pct(o.m[0]+o.m[1],N),pct(o.m[0],nOf[0]),pct(o.m[1],nOf[1])]));
+
+/* 範圍與一致性檢查 */
+const ranges=[['age',18,100],['cigsPerDay',0,60],['totChol',100,600],['sysBP',80,250],['diaBP',40,130],['BMI',15,50],['heartRate',40,130],['glucose',50,300]]
+ .map(([c,lo,hi])=>({name:c,lo,hi,show:[c],test:function(g){const v=g(c);return v!==null&&(v<this.lo||v>this.hi)}}));
+const codes={education:[1,2,3,4]};
+['male','currentSmoker','BPMeds','prevalentStroke','prevalentHyp','diabetes','TenYearCHD'].forEach(c=>codes[c]=[0,1]);
+const gt=(v,t)=>v!==null&&v>=t;
+const rules=[
+ ['類別欄位出現定義以外的代碼',Object.keys(codes),g=>Object.entries(codes).some(([c,a])=>g(c)!==null&&!a.includes(g(c)))],
+ ['currentSmoker=1 但 cigsPerDay=0',['currentSmoker','cigsPerDay'],g=>g('currentSmoker')===1&&g('cigsPerDay')===0],
+ ['currentSmoker=0 但 cigsPerDay>0',['currentSmoker','cigsPerDay'],g=>g('currentSmoker')===0&&g('cigsPerDay')>0],
+ ['吸菸者的 cigsPerDay 遺漏（不可直接補 0）',['currentSmoker','cigsPerDay'],g=>g('currentSmoker')===1&&g('cigsPerDay')===null],
+ ['sysBP ≤ diaBP',['sysBP','diaBP'],g=>g('sysBP')<=g('diaBP')],
+ ['diabetes=0 但 glucose≥126（若為空腹值即達糖尿病切點）',['diabetes','glucose'],g=>g('diabetes')===0&&gt(g('glucose'),126)],
+ ['diabetes=1 但 glucose<100（可能是治療後）',['diabetes','glucose'],g=>g('diabetes')===1&&g('glucose')!==null&&g('glucose')<100],
+ ['prevalentHyp=0 但 sysBP≥140 或 diaBP≥90',['prevalentHyp','sysBP','diaBP','BPMeds'],g=>g('prevalentHyp')===0&&(g('sysBP')>=140||g('diaBP')>=90)],
+ ['prevalentHyp=1 但血壓<140/90 且未用藥',['prevalentHyp','sysBP','diaBP','BPMeds'],g=>g('prevalentHyp')===1&&g('sysBP')<140&&g('diaBP')<90&&g('BPMeds')===0],
+ ['BPMeds=1 但 prevalentHyp=0',['BPMeds','prevalentHyp'],g=>g('BPMeds')===1&&g('prevalentHyp')===0]
+].map(([name,show,test])=>({name,show,test}));
+const all=[...ranges,...rules];
+let selected=null;
+const hitsOf=r=>rows.map((x,i)=>i).filter(i=>r.test(c=>rows[i][ix[c]]));
+function showHits(){
+ if(selected===null)return;
+ const r=all[selected],h=hitsOf(r),sh=[...new Set([...r.show,'age','male','TenYearCHD'])];
+ $('#hitTitle').textContent=`符合的資料列：${r.name}（${h.length} 筆）`;
+ $('#hits').innerHTML=h.length?table(['CSV 列號',...sh],h.map(i=>[i+2,...sh.map(c=>rows[i][ix[c]]??'NA')])):'<span class="note">沒有符合的資料。</span>';
+ document.querySelectorAll('tr.pick').forEach(t=>t.classList.toggle('sel',+t.dataset.r===selected));
+}
+function bindPick(){document.querySelectorAll('tr.pick').forEach(t=>t.onclick=e=>{if(e.target.tagName==='INPUT')return;selected=+t.dataset.r;showHits()})}
+$('#ranges').innerHTML=table(['欄位','下限','上限','超出筆數','實際最小','實際最大'],
+ ranges.map((r,i)=>{const s=stats[ix[r.name]];return[r.name,`<input type="number" data-r="${i}" data-k="lo" value="${r.lo}" aria-label="${r.name} 下限">`,`<input type="number" data-r="${i}" data-k="hi" value="${r.hi}" aria-label="${r.name} 上限">`,`<b id="n${i}">${hitsOf(r).length}</b>`,fmt(s[5]),fmt(s[9])]}),i=>`class="pick" data-r="${i}"`);
+$('#rules').innerHTML=table(['規則','筆數'],rules.map(r=>[r.name,hitsOf(r).length]),i=>`class="pick" data-r="${i+ranges.length}"`);
+document.querySelectorAll('#ranges input').forEach(el=>el.oninput=()=>{if(el.value==='')return;const i=+el.dataset.r;ranges[i][el.dataset.k]=+el.value;$('#n'+i).textContent=hitsOf(ranges[i]).length;selected=i;showHits()});
+bindPick();
+</script>
+</body>
+</html>
